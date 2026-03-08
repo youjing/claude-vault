@@ -25,9 +25,10 @@ def create_archive(archive_path: Path, files: List[Path], base_dir: Path, metada
             if file_path.is_file():
                 tar.add(file_path, arcname=file_path.name)
             elif file_path.is_dir():
+                parent = file_path.parent
                 for item in file_path.rglob("*"):
                     if item.is_file():
-                        arcname = str(item.relative_to(base_dir))
+                        arcname = str(item.relative_to(parent))
                         tar.add(item, arcname=arcname)
 
 
