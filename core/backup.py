@@ -1,13 +1,13 @@
 import platform
 import tempfile
-from pathlib import Path
 from datetime import datetime
+from pathlib import Path
 from typing import Optional, List
 from rich.console import Console
 
-from core.config import get_claude_path, get_archives_dir, get_settings_path
+from core.config import get_claude_path, get_archives_dir
 from core.archiver import create_archive, generate_archive_name
-from utils.path_helper import get_backup_items, extract_env_from_settings, extract_model_from_settings
+from utils.path_helper import get_backup_items, BackupItem
 
 console = Console()
 
@@ -46,18 +46,20 @@ def create_backup(archives_dir: Optional[Path] = None) -> Path:
     with tempfile.TemporaryDirectory() as tmpdir:
         temp_base = Path(tmpdir)
 
-        # Prepare metadata
-        metadata_dict = {
-            "version": "1.0",
-            "created_at": datetime.now().isoformat(),
-            "platform": platform.system().lower(),
-            "items": {item.name: True for item in items},
-        }
-
-        # Prepare file list
-        files_to_archive = []
+        # Calculate total size and build items metadata
+        total_size = 0
+        items_metadata = {}
         for item in items:
-            files_to_archive.append(item.source_path)
+            if item.source_path.is_file():
+                total_size += item.source_path.stat().st_size
+            elif item.source_path.is_dir():
+                for file_path in item.source_path.rglob("*"):
+                    if file_path.is_file():
+                        total_size += file_path.stat().st_size
+            items_metadata[item.name] = True
+
+        # Create metadata using BackupMetadata class
+        metadata = BackupMetadata(items=items_metadata, size=total_size)
 
         # Generate archive filename
         archive_name = generate_archive_name()
@@ -65,9 +67,13 @@ def create_backup(archives_dir: Optional[Path] = None) -> Path:
 
         console.print(f"\nBackup name: [cyan]{archive_name}[/cyan]")
 
-        # Create archive
+        # Create archive with error handling
         with console.status("[bold green]Creating backup..."):
-            create_archive(archive_path, files_to_archive, temp_base, metadata_dict)
+            try:
+                create_archive(archive_path, items, temp_base, metadata.to_dict())
+            except Exception as e:
+                console.print(f"[red]Error creating backup: {e}[/red]")
+                raise
 
     console.print(f"[green]Backup complete: {archive_path}[/green]")
     return archive_path

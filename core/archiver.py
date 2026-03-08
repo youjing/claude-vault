@@ -2,11 +2,19 @@ import tarfile
 import json
 from pathlib import Path
 from datetime import datetime
-from typing import List
+from typing import List, Union
+from utils.path_helper import BackupItem
 
 
-def create_archive(archive_path: Path, files: List[Path], base_dir: Path, metadata: dict = None) -> None:
-    """Create compressed archive"""
+def create_archive(archive_path: Path, items: Union[List[Path], List[BackupItem]], base_dir: Path, metadata: dict = None) -> None:
+    """Create compressed archive.
+
+    Args:
+        archive_path: Path where the archive will be created
+        items: List of Path objects (legacy) or BackupItem objects (preferred)
+        base_dir: Base directory for temporary operations
+        metadata: Metadata dictionary to include in archive
+    """
     if metadata is None:
         metadata = {}
 
@@ -21,15 +29,32 @@ def create_archive(archive_path: Path, files: List[Path], base_dir: Path, metada
         meta_path.unlink()
 
         # Add files
-        for file_path in files:
-            if file_path.is_file():
-                tar.add(file_path, arcname=file_path.name)
-            elif file_path.is_dir():
-                parent = file_path.parent
-                for item in file_path.rglob("*"):
-                    if item.is_file():
-                        arcname = str(item.relative_to(parent))
-                        tar.add(item, arcname=arcname)
+        for item in items:
+            # Handle both Path (legacy) and BackupItem objects
+            if isinstance(item, Path):
+                source_path = item
+                archive_prefix = ""
+            else:
+                source_path = item.source_path
+                archive_prefix = item.archive_path
+
+            if source_path.is_file():
+                if archive_prefix:
+                    arcname = archive_prefix
+                else:
+                    arcname = source_path.name
+                tar.add(source_path, arcname=arcname)
+            elif source_path.is_dir():
+                for file_path in source_path.rglob("*"):
+                    if file_path.is_file():
+                        if archive_prefix:
+                            # For directories, archive_path should be like "plugins/"
+                            # We strip trailing slash to properly join
+                            prefix = archive_prefix.rstrip("/")
+                            arcname = f"{prefix}/{file_path.relative_to(source_path)}"
+                        else:
+                            arcname = str(file_path)
+                        tar.add(file_path, arcname=arcname)
 
 
 def extract_archive(archive_path: Path, extract_dir: Path) -> dict:
