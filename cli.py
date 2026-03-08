@@ -9,3 +9,7 @@ def main():
     except KeyboardInterrupt:
         print("\n退出")
         sys.exit(0)
+
+
+if __name__ == "__main__":
+    main()

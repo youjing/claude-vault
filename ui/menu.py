@@ -87,8 +87,11 @@ def handle_list_backups():
 
 def handle_restore():
     """处理恢复"""
-    archives = list_backups(get_archives_dir())
+    archives = list_backups()
     if not archives:
+        console.print("[yellow]没有可用的备份，请先创建备份[/yellow]")
+        console.print("\n按任意键继续...")
+        input()
         return
 
     # 选择备份
@@ -136,8 +139,11 @@ def handle_restore():
 
 def handle_delete():
     """处理删除备份"""
-    archives = list_backups(get_archives_dir())
+    archives = list_backups()
     if not archives:
+        console.print("[yellow]没有可用的备份[/yellow]")
+        console.print("\n按任意键继续...")
+        input()
         return
 
     choice = questionary.select(
