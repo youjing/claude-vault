@@ -6,7 +6,7 @@ from typing import List, Union
 from utils.path_helper import BackupItem
 
 
-def create_archive(archive_path: Path, items: Union[List[Path], List[BackupItem]], base_dir: Path, metadata: dict = None) -> None:
+def create_archive(archive_path: Path, items: Union[List[Path], List[BackupItem]], base_dir: Path, metadata: dict = None, manifest: dict = None) -> None:
     """Create compressed archive.
 
     Args:
@@ -14,6 +14,7 @@ def create_archive(archive_path: Path, items: Union[List[Path], List[BackupItem]
         items: List of Path objects (legacy) or BackupItem objects (preferred)
         base_dir: Base directory for temporary operations
         metadata: Metadata dictionary to include in archive
+        manifest: Manifest dictionary to include in archive (v1.1)
     """
     if metadata is None:
         metadata = {}
@@ -23,10 +24,18 @@ def create_archive(archive_path: Path, items: Union[List[Path], List[BackupItem]
     with tarfile.open(archive_path, "w:gz") as tar:
         # Add metadata.json
         meta_path = base_dir / "metadata.json"
-        with open(meta_path, 'w') as f:
+        with open(meta_path, 'w', encoding='utf-8') as f:
             json.dump(metadata, f, indent=2)
         tar.add(meta_path, arcname="metadata.json")
         meta_path.unlink()
+
+        # Add manifest.json if provided (v1.1)
+        if manifest:
+            manifest_path = base_dir / "manifest.json"
+            with open(manifest_path, 'w', encoding='utf-8') as f:
+                json.dump(manifest, f, indent=2, ensure_ascii=False)
+            tar.add(manifest_path, arcname="manifest.json")
+            manifest_path.unlink()
 
         # Add files
         for item in items:
