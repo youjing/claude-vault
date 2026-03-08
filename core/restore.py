@@ -38,14 +38,14 @@ def parse_backup_metadata(archive_dir: Path) -> dict:
     if not meta_path.exists():
         raise ValueError("Invalid backup: metadata.json not found")
 
-    with open(meta_path, 'r') as f:
+    with open(meta_path, 'r', encoding='utf-8') as f:
         return json.load(f)
 
 
 def _get_model_from_settings(settings_path: Path) -> str:
     """Extract model name from settings.json"""
     try:
-        with open(settings_path) as f:
+        with open(settings_path, encoding='utf-8') as f:
             settings = json.load(f)
             return settings.get('model', 'unknown')
     except (json.JSONDecodeError, IOError):
@@ -164,13 +164,13 @@ def restore_from_archive(
     # Extract to temporary directory
     with tempfile.TemporaryDirectory() as tmpdir:
         extract_dir = Path(tmpdir) / "extracted"
-        extract_dir.mkdir()
+        extract_dir.mkdir(exist_ok=True)
 
         console.print("[yellow]正在解压备份...[/yellow]")
         metadata = extract_archive(archive_path, extract_dir)
 
         # Display backup info
-        console.print(f"\n[ cyan]Backup: {metadata.get('created_at', 'Unknown')}[/cyan]")
+        console.print(f"\n[cyan]Backup: {metadata.get('created_at', 'Unknown')}[/cyan]")
         console.print(f"[cyan]Platform: {metadata.get('platform', 'Unknown')}[/cyan]")
         console.print(f"[cyan]Version: {metadata.get('version', 'Unknown')}[/cyan]\n")
 
@@ -226,6 +226,6 @@ def list_archive_contents(archive_path: Path) -> dict:
     """
     with tempfile.TemporaryDirectory() as tmpdir:
         extract_dir = Path(tmpdir) / "extracted"
-        extract_dir.mkdir()
+        extract_dir.mkdir(exist_ok=True)
         metadata = extract_archive(archive_path, extract_dir)
         return metadata
