@@ -22,6 +22,11 @@ cd claude-migration
 pip install -r requirements.txt
 ```
 
+## 支持的 Claude Code 版本
+
+- 已验证: Claude Code CLI 2.1.12
+- 兼容范围: 2.x（基于 ~/.claude 目录结构）。如官方目录结构发生重大变更，需更新本工具。
+
 ## 使用方法
 
 ### 启动工具
