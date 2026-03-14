@@ -4,10 +4,13 @@ manifest.json 包含备份的详细信息：
 - 配置详情（model, API URL, token 脱敏）
 - 插件列表（名称、版本、来源）
 - Skills 列表
+- 系统环境信息（用于跨平台恢复）
 - 文件统计
 """
 
 import json
+import sys
+import subprocess
 from pathlib import Path
 from typing import Dict, List, Any, Optional
 from dataclasses import dataclass, asdict
@@ -40,6 +43,16 @@ class SettingsInfo:
 
 
 @dataclass
+class SystemInfo:
+    """系统环境信息"""
+    platform: str  # darwin, linux, windows
+    python_version: str  # Python 版本
+    claude_install_path: str  # Claude 安装路径
+    shell: str  # 默认 shell (bash/zsh/fish)
+    home_dir: str  # 用户主目录
+
+
+@dataclass
 class Manifest:
     """备份清单"""
     version: str
@@ -47,6 +60,7 @@ class Manifest:
     env_vars: Dict[str, str]
     plugins: List[PluginInfo]
     skills: List[SkillInfo]
+    system: SystemInfo  # 新增：系统环境信息
     files: Dict[str, Any]
 
     def to_dict(self) -> Dict[str, Any]:
@@ -57,6 +71,7 @@ class Manifest:
             "env_vars": self.env_vars,
             "plugins": [asdict(p) for p in self.plugins],
             "skills": [asdict(s) for s in self.skills],
+            "system": asdict(self.system),
             "files": self.files
         }
 
@@ -66,12 +81,27 @@ class Manifest:
         settings = SettingsInfo(**data["settings"])
         plugins = [PluginInfo(**p) for p in data.get("plugins", [])]
         skills = [SkillInfo(**s) for s in data.get("skills", [])]
+
+        # 处理 system 字段（向后兼容旧版本）
+        system_data = data.get("system", {})
+        if not system_data:
+            # 旧版本 manifest，创建默认 system info
+            system_data = {
+                "platform": data.get("platform", "unknown"),
+                "python_version": "unknown",
+                "claude_install_path": "",
+                "shell": "unknown",
+                "home_dir": ""
+            }
+        system = SystemInfo(**system_data)
+
         return cls(
             version=data["version"],
             settings=settings,
             env_vars=data.get("env_vars", {}),
             plugins=plugins,
             skills=skills,
+            system=system,
             files=data.get("files", {})
         )
 
@@ -126,6 +156,51 @@ def extract_env_vars(settings_path: Path) -> Dict[str, str]:
     return env_vars
 
 
+def extract_system_info(claude_path: Path) -> SystemInfo:
+    """提取系统环境信息"""
+    import os
+
+    # 获取平台信息
+    system_platform = platform.system().lower()
+
+    # 获取 Python 版本
+    python_version = f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
+
+    # 获取 Claude 安装路径
+    claude_install_path = str(claude_path)
+
+    # 获取默认 shell
+    shell = "unknown"
+    if system_platform == "darwin":  # macOS
+        # macOS 默认是 zsh，但有些用户可能用 bash
+        shell_env = os.environ.get("SHELL", "")
+        if "zsh" in shell_env:
+            shell = "zsh"
+        elif "bash" in shell_env:
+            shell = "bash"
+        elif "fish" in shell_env:
+            shell = "fish"
+    elif system_platform == "linux":
+        shell_env = os.environ.get("SHELL", "")
+        if "bash" in shell_env:
+            shell = "bash"
+        elif "zsh" in shell_env:
+            shell = "zsh"
+        elif "fish" in shell_env:
+            shell = "fish"
+
+    # 获取用户主目录
+    home_dir = str(Path.home())
+
+    return SystemInfo(
+        platform=system_platform,
+        python_version=python_version,
+        claude_install_path=claude_install_path,
+        shell=shell,
+        home_dir=home_dir
+    )
+
+
 def extract_plugins_info(claude_path: Path) -> List[PluginInfo]:
     """提取已安装插件信息"""
     plugins = []
@@ -162,27 +237,88 @@ def extract_plugins_info(claude_path: Path) -> List[PluginInfo]:
 
 
 def extract_skills_info(claude_path: Path) -> List[SkillInfo]:
-    """提取 Skills 信息"""
+    """提取 Skills 信息
+
+    目录结构:
+    ~/.claude/plugins/cache/
+    ├── claude-plugins-official/
+    │   └── superpowers/           # 插件名
+    │       └── 4.3.1/             # 版本号
+    │           └── skills/        # skills 目录
+    │               └── brainstorming/
+    │                   └── SKILL.md
+    """
     skills = []
     cache_dir = claude_path / "plugins" / "cache"
 
     if not cache_dir.exists():
         return skills
 
-    # 遍历所有插件的 skills 目录
-    for source_dir in cache_dir.iterdir():
+    # 遍历所有插件源目录 (第一层: source)
+    for source_dir in sorted(cache_dir.iterdir()):
         if not source_dir.is_dir():
             continue
 
-        # 查找 skills 子目录
-        skills_dir = source_dir / "skills"
-        if skills_dir.exists():
-            for skill_item in skills_dir.iterdir():
-                if skill_item.is_dir():
-                    skills.append(SkillInfo(
-                        name=skill_item.name,
-                        location=f"{source_dir.name}/skills/{skill_item.name}"
-                    ))
+        # 遍历插件目录 (第二层: plugin_name)
+        for plugin_dir in sorted(source_dir.iterdir()):
+            if not plugin_dir.is_dir():
+                continue
+
+            # 遍历版本目录 (第三层: version)
+            for version_dir in sorted(plugin_dir.iterdir()):
+                if not version_dir.is_dir():
+                    continue
+
+                skills_dir = version_dir / "skills"
+                if not skills_dir.exists():
+                    continue
+
+                # 遍历 skill 目录
+                for skill_item in sorted(skills_dir.iterdir()):
+                    if skill_item.is_dir():
+                        # 检查是否有 SKILL.md 文件
+                        skill_md = skill_item / "SKILL.md"
+                        if skill_md.exists():
+                            # 提取位置信息：source/plugin/version/skills/skill
+                            skills.append(SkillInfo(
+                                name=skill_item.name,
+                                location=f"{source_dir.name}/{plugin_dir.name}/{version_dir.name}/skills/{skill_item.name}"
+                            ))
+
+    return skills
+
+
+def extract_user_skills_info(claude_path: Path) -> List[SkillInfo]:
+    """提取用户自定义 Skills 信息
+
+    用户自定义 Skills 存储在 ~/.claude/skills/ 目录中，
+    这是独立于插件的技能目录，用于用户自己创建的技能。
+
+    目录结构:
+    ~/.claude/skills/
+    ├── my-custom-skill/
+    │   └── SKILL.md
+    └── another-skill/
+        ├── SKILL.md
+        └── references/
+            └── some-reference.md
+    """
+    skills = []
+    user_skills_dir = claude_path / "skills"
+
+    if not user_skills_dir.exists():
+        return skills
+
+    # 遍历用户自定义 skills 目录
+    for skill_item in sorted(user_skills_dir.iterdir()):
+        if skill_item.is_dir():
+            # 检查是否有 SKILL.md 文件
+            skill_md = skill_item / "SKILL.md"
+            if skill_md.exists():
+                skills.append(SkillInfo(
+                    name=skill_item.name,
+                    location=f"user/{skill_item.name}"
+                ))
 
     return skills
 
@@ -222,8 +358,13 @@ def create_manifest(claude_path: Path, items: List, total_size: int) -> Manifest
     # 提取插件信息
     plugins = extract_plugins_info(claude_path)
 
-    # 提取 Skills 信息
+    # 提取 Skills 信息 - 包括插件内的 Skills 和用户自定义 Skills
     skills = extract_skills_info(claude_path)
+    user_skills = extract_user_skills_info(claude_path)
+    skills.extend(user_skills)  # 合并用户自定义 skills
+
+    # 提取系统环境信息
+    system_info = extract_system_info(claude_path)
 
     # 文件统计
     files = {}
@@ -237,6 +378,7 @@ def create_manifest(claude_path: Path, items: List, total_size: int) -> Manifest
         env_vars=env_vars,
         plugins=plugins,
         skills=skills,
+        system=system_info,
         files=files
     )
 

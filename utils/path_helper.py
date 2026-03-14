@@ -27,6 +27,13 @@ def get_backup_items() -> List[BackupItem]:
             archive_path="plugins/",
             description="插件系统"
         ),
+        # 用户自定义 Skills 目录（独立于插件的技能）
+        BackupItem(
+            name="user_skills",
+            source_path=claude_path / "skills",
+            archive_path="skills/",
+            description="用户自定义 Skills"
+        ),
     ]
     # 只返回存在的项目
     return [i for i in items if i.source_path.exists()]

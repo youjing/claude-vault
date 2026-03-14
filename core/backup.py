@@ -38,8 +38,15 @@ class BackupMetadata:
         }
 
 
-def display_backup_details(manifest: Manifest) -> None:
-    """显示备份详细信息"""
+def display_backup_details(manifest: Manifest, verbose: bool = False) -> None:
+    """显示备份详细信息
+
+    Args:
+        manifest: 备份清单对象
+        verbose: 是否显示详细信息（所有 skills 列表）
+    """
+    from collections import defaultdict
+
     # 配置详情
     console.print("\n[bold cyan]📋 配置详情:[/bold cyan]")
     console.print(f"  • 模型: [yellow]{manifest.settings.model}[/yellow]")
@@ -47,31 +54,76 @@ def display_backup_details(manifest: Manifest) -> None:
     console.print(f"  • API Token: [yellow]{manifest.settings.api_token_masked}[/yellow]")
     console.print(f"  • 已启用插件: [yellow]{manifest.settings.enabled_plugins_count}[/yellow] 个")
 
+    # 系统环境信息
+    console.print(f"\n[bold cyan]💻 系统环境:[/bold cyan]")
+    console.print(f"  • 平台: [yellow]{manifest.system.platform}[/yellow]")
+    console.print(f"  • Python: [yellow]{manifest.system.python_version}[/yellow]")
+    console.print(f"  • Shell: [yellow]{manifest.system.shell}[/yellow]")
+    console.print(f"  • Claude 路径: [yellow]{manifest.system.claude_install_path}[/yellow]")
+
     # 插件列表
     if manifest.plugins:
         console.print(f"\n[bold cyan]📦 已安装插件 ([yellow]{len(manifest.plugins)}[/yellow] 个):[/bold cyan]")
         for i, plugin in enumerate(manifest.plugins[:10], 1):  # 最多显示 10 个
-            console.print(f"  {i}. [green]{plugin.name}[/green]@[cyan]{plugin.version}[/cyan] "
+            # 截断过长的版本号
+            version = plugin.version[:16] + "..." if len(plugin.version) > 16 else plugin.version
+            console.print(f"  {i}. [green]{plugin.name}[/green]@[cyan]{version}[/cyan] "
                           f"([dim]{plugin.source}[/dim])")
         if len(manifest.plugins) > 10:
             console.print(f"  ... 还有 [yellow]{len(manifest.plugins) - 10}[/yellow] 个插件")
 
-    # Skills 列表
-    if manifest.skills:
-        console.print(f"\n[bold cyan]🎯 Skills ([yellow]{len(manifest.skills)}[/yellow] 个):[/bold cyan]")
-        # 按来源分组显示
-        skills_by_source = {}
-        for skill in manifest.skills:
-            source = skill.location.split('/')[0]
-            if source not in skills_by_source:
-                skills_by_source[source] = []
-            skills_by_source[source].append(skill.name)
+    # Skills 列表 - 始终显示
+    console.print(f"\n[bold cyan]🎯 Skills ([yellow]{len(manifest.skills)}[/yellow] 个):[/bold cyan]")
 
-        for source, skill_names in skills_by_source.items():
-            displayed = skill_names[:5]  # 每个来源最多显示 5 个
-            console.print(f"  • [cyan]{source}[/cyan]: {', '.join(displayed)}")
-            if len(skill_names) > 5:
-                console.print(f"    ... 还有 [yellow]{len(skill_names) - 5}[/yellow] 个")
+    if manifest.skills:
+        # 分离用户自定义 Skills 和插件 Skills
+        user_skills = []
+        plugin_skills = []
+
+        for skill in manifest.skills:
+            if skill.location.startswith("user/"):
+                user_skills.append(skill)
+            else:
+                plugin_skills.append(skill)
+
+        # 显示用户自定义 Skills
+        if user_skills:
+            console.print(f"  [bold]用户自定义 Skills ([yellow]{len(user_skills)}[/yellow] 个):[/bold]")
+            for skill in user_skills:
+                console.print(f"    • [green]{skill.name}[/green] [dim]({skill.location})[/dim]")
+            if plugin_skills:
+                console.print()
+
+        # 显示插件 Skills
+        if plugin_skills:
+            if user_skills:
+                console.print(f"  [bold]插件 Skills ([yellow]{len(plugin_skills)}[/yellow] 个):[/bold]")
+            # 按插件分组显示 (source/plugin)
+            skills_by_plugin = defaultdict(list)
+            for skill in plugin_skills:
+                # location 格式: source/plugin/version/skills/skill
+                parts = skill.location.split('/')
+                if len(parts) >= 2:
+                    plugin_key = f"{parts[0]}/{parts[1]}"
+                    skills_by_plugin[plugin_key].append(skill.name)
+
+            # 按插件名排序并显示
+            for plugin_key, skill_names in sorted(skills_by_plugin.items()):
+                count = len(skill_names)
+                if verbose or count <= 5:
+                    # 详细模式或 skills 数量少时，显示所有
+                    skills_str = ", ".join([f"[green]{s}[/green]" for s in skill_names])
+                    console.print(f"  • [cyan]{plugin_key}[/cyan]: [yellow]{count}[/yellow] skills")
+                    console.print(f"    {skills_str}")
+                else:
+                    # 简洁模式，只显示前 5 个
+                    displayed = skill_names[:5]
+                    skills_str = ", ".join([f"[green]{s}[/green]" for s in displayed])
+                    console.print(f"  • [cyan]{plugin_key}[/cyan]: [yellow]{count}[/yellow] skills - {skills_str} [dim]...还有 {count - 5} 个[/dim]")
+    else:
+        console.print("  [dim]未找到任何 Skills[/dim]")
+        console.print("  [dim]提示: Skills 存储在插件目录中，可能当前插件不包含 Skills[/dim]")
+        console.print("  [dim]      用户自定义 Skills 可存放在 ~/.claude/skills/[/dim]")
 
     # 文件统计
     console.print(f"\n[bold cyan]📊 文件统计:[/bold cyan]")

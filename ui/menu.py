@@ -21,7 +21,7 @@ def show_main_menu():
     while True:
         console.print()
         console.print(Panel(
-            "[bold cyan]Claude Code 备份恢复工具 v1.1[/bold cyan]\n\n"
+            "[bold cyan]Claude Code Vault v1.1[/bold cyan]\n\n"
             f"当前 Claude 配置路径: [yellow]{get_claude_path()}[/yellow]",
             border_style="cyan"
         ))

@@ -1,4 +1,4 @@
-# Claude Code 备份恢复工具实现计划
+# Claude Code Vault 实现计划
 
 > **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
 
@@ -14,7 +14,7 @@
 
 **Files:**
 - Create: `requirements.txt`
-- Create: `claude_backup.py` (主入口骨架)
+- Create: `claude_vault.py` (主入口骨架)
 - Create: `README.md`
 
 **Step 1: 创建 requirements.txt**
@@ -29,10 +29,8 @@ platformdirs>=4.0.0
 
 ```python
 #!/usr/bin/env python3
-"""Claude Code 备份恢复工具"""
-
+"""Claude Code Vault"""
 from cli import main
-
 if __name__ == "__main__":
     main()
 ```
@@ -40,7 +38,7 @@ if __name__ == "__main__":
 **Step 3: 创建 README.md**
 
 ```markdown
-# Claude Code 备份恢复工具
+# Claude Code Vault
 
 一键备份和恢复 Claude Code 的所有配置。
 
@@ -53,7 +51,7 @@ pip install -r requirements.txt
 ## 使用
 
 ```bash
-python claude_backup.py
+python claude_vault.py
 ```
 ```
 
@@ -61,7 +59,7 @@ python claude_backup.py
 
 ```bash
 git init
-git add requirements.txt claude_backup.py README.md
+git add requirements.txt claude_vault.py README.md
 git commit -m "feat: initialize project structure"
 ```
 
@@ -601,7 +599,8 @@ git commit -m "feat: add restore core logic"
 **Files:**
 - Create: `ui/menu.py`
 - Create: `cli.py`
-- Modify: `claude_backup.py`
+- Modify: `claude_vault.py`
+ - Modify: `claude_vault.py`
 
 **Step 1: 实现 CLI 入口**
 
@@ -637,7 +636,7 @@ def show_main_menu():
     while True:
         console.print()
         console.print(Panel(
-            "[bold cyan]Claude Code 备份恢复工具 v1.0[/bold cyan]\n\n"
+            "[bold cyan]Claude Code Vault v1.0[/bold cyan]\n\n"
             f"当前 Claude 配置路径: [yellow]{get_claude_path()}[/yellow]",
             border_style="cyan"
         ))
@@ -772,7 +771,7 @@ def handle_delete():
 
 ```python
 #!/usr/bin/env python3
-"""Claude Code 备份恢复工具"""
+"""Claude Code Vault"""
 
 from cli import main
 
@@ -790,7 +789,7 @@ touch core/__init__.py ui/__init__.py utils/__init__.py tests/__init__.py
 **Step 5: 提交**
 
 ```bash
-git add ui/menu.py cli.py claude_backup.py
+git add ui/menu.py cli.py claude_vault.py
 git commit -m "feat: add interactive menu and CLI"
 ```
 
@@ -862,7 +861,7 @@ git commit -m "feat: add validation utilities"
 **Step 1: 更新 README**
 
 ```markdown
-# Claude Code 备份恢复工具
+# Claude Code Vault
 
 一键备份和恢复 Claude Code 的所有配置。
 
@@ -882,7 +881,7 @@ pip install -r requirements.txt
 ## 使用
 
 \`\`\`bash
-python claude_backup.py
+python claude_vault.py
 \`\`\`
 
 ## 备份内容
@@ -899,7 +898,7 @@ python claude_backup.py
 
 \`\`\`
 claude-migration/
-├── claude_backup.py      # 主入口
+├── claude_vault.py      # 主入口
 ├── cli.py                # CLI 入口
 ├── core/                 # 核心逻辑
 │   ├── backup.py         # 备份
